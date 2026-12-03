@@ -8,7 +8,7 @@ Saat ini implementasi mencakup **3 profil operasional**:
 3. 🕵️ **`cluster-auditor`** — Audit keamanan, inspeksi RBAC, dan monitoring *read-only* (*via Kustomize/ArgoCD*).
 
 > [!NOTE]
-> Role lainnya (`namespace-admin`, `gitops-deployer`, dan `scoped-automation-bot`) disiapkan di folder `yaml/` dan `sh/`, tetapi **belum diaktifkan** di [rbac/kustomization.yaml](kustomization.yaml) karena akan dideploy belakangan. Sementara `breakglass-admin` **sengaja dikelola di luar Kustomize/ArgoCD** agar tetap independen saat darurat dan tidak di-recreate otomatis oleh ArgoCD `selfHeal` jika sewaktu-waktu harus dicabut.
+> Role lainnya (`namespace-admin`, `gitops-deployer`, `bot-ai-namespace`, dan `bot-app-restarter`) disiapkan di folder `yaml/` dan `sh/`, tetapi **belum diaktifkan** di [kustomization.yaml](kustomization.yaml) karena akan dideploy belakangan. Sementara `breakglass-admin` **sengaja dikelola di luar Kustomize/ArgoCD** agar tetap independen saat darurat dan tidak di-recreate otomatis oleh ArgoCD `selfHeal` jika sewaktu-waktu harus dicabut.
 
 ---
 
@@ -27,30 +27,30 @@ Saat ini implementasi mencakup **3 profil operasional**:
 ## 📂 Prasyarat & Struktur Folder
 
 ### Prasyarat Eksekusi
-Seluruh setup awal dijalankan dari mesin manajemen / terminal yang sudah terhubung ke kluster menggunakan **Admin Default (`cluster-admin`)** serta memiliki `kubectl` dan `openssl`.
+Seluruh setup awal dijalankan dari mesin manajemen Linux / terminal yang sudah terhubung ke kluster menggunakan **Admin Default (`cluster-admin`)** serta memiliki `kubectl`, `openssl`, dan `base64` (GNU coreutils). Untuk fitur `ValidatingAdmissionPolicy` pada `guard-bot-ai-namespace`, kluster memerlukan **Kubernetes >= v1.30** (`admissionregistration.k8s.io/v1`).
 
 ### Struktur Direktori
 ```text
-rbac/
-├── README.md                                 # Panduan penerapan per role
-├── kustomization.yaml                        # ⭐ Titik kontrol Kustomize/ArgoCD (platform-operator & cluster-auditor)
+k8s-rbac-governance/
+├── README.md                                  # Panduan penerapan per role
+├── kustomization.yaml                         # ⭐ Titik kontrol Kustomize/ArgoCD (platform-operator & cluster-auditor)
 │
-├── yaml/                                     # 📄 Manifest Kubernetes RBAC
-│   ├── breakglass-admin-binding.yaml         # [Manual / Non-Kustomize] Binding darurat cluster-admin
-│   ├── platform-operator-role.yaml           # [Aktif - Kustomize] ClusterRole SRE/DevOps harian
-│   ├── cluster-auditor-role.yaml             # [Aktif - Kustomize] ClusterRole audit read-only
-│   ├── gitops-deployer-role.yaml             # [Belakangan] ClusterRole CI/CD pipeline
-│   ├── bot-ai-namespace.yaml                 # [Belakangan] Micro-role bot AI namespace
-│   ├── guard-bot-ai-namespace.yaml           # [Belakangan] ValidatingAdmissionPolicy CEL
-│   └── bot-app-restarter.yaml                # [Belakangan] Role terkunci resourceNames
+├── yaml/                                      # 📄 Manifest Kubernetes RBAC
+│   ├── breakglass-admin-binding.yaml          # [Manual / Non-Kustomize] Binding darurat cluster-admin
+│   ├── platform-operator-role.yaml            # [Aktif - Kustomize] ClusterRole SRE/DevOps harian
+│   ├── cluster-auditor-role.yaml              # [Aktif - Kustomize] ClusterRole audit read-only
+│   ├── gitops-deployer-role.yaml              # [Belakangan] ClusterRole CI/CD pipeline
+│   ├── bot-ai-namespace.yaml                  # [Belakangan] Micro-role bot AI namespace
+│   ├── guard-bot-ai-namespace.yaml            # [Belakangan] ValidatingAdmissionPolicy CEL
+│   └── bot-app-restarter.yaml                 # [Belakangan] Role terkunci resourceNames
 │
-└── sh/                                       # 🐚 Script Otomasi Pembuatan Kubeconfig
-    ├── generate-breakglass-kubeconfig.sh     # Script khusus breakglass-admin (1 tahun)
-    ├── create-user.sh                        # ⭐ Script satu pintu (Interaktif & CLI untuk operator/auditor)
-    ├── generate-user-kubeconfig.sh           # Script khusus platform-operator
-    ├── generate-auditor-kubeconfig.sh        # Script khusus cluster-auditor
-    ├── generate-namespace-admin-kubeconfig.sh# [Belakangan] Script namespace-admin + PSA
-    └── generate-deployer-kubeconfig.sh       # [Belakangan] Script CI/CD deployer
+└── sh/                                        # 🐚 Script Otomasi Pembuatan Kubeconfig
+    ├── generate-breakglass-kubeconfig.sh      # Script khusus breakglass-admin (1 tahun)
+    ├── create-user.sh                         # ⭐ Script satu pintu (Interaktif & CLI untuk operator/auditor)
+    ├── generate-user-kubeconfig.sh            # Script khusus platform-operator
+    ├── generate-auditor-kubeconfig.sh         # Script khusus cluster-auditor
+    ├── generate-namespace-admin-kubeconfig.sh # [Belakangan] Script namespace-admin + PSA
+    └── generate-deployer-kubeconfig.sh        # [Belakangan] Script CI/CD deployer
 ```
 
 ---
@@ -59,13 +59,13 @@ rbac/
 
 | Lapisan | Lokasi / Perintah Cek | Fungsi |
 | :--- | :--- | :--- |
-| **1. Manifest RBAC (Git)** | [rbac/yaml/breakglass-admin-binding.yaml](yaml/breakglass-admin-binding.yaml)<br>[rbac/yaml/platform-operator-role.yaml](yaml/platform-operator-role.yaml)<br>[rbac/yaml/cluster-auditor-role.yaml](yaml/cluster-auditor-role.yaml) | Mendefinisikan `ClusterRole` & `ClusterRoleBinding` |
-| **2. Aktivasi Kustomize / ArgoCD (Git)** | [rbac/kustomization.yaml](kustomization.yaml) | Menentukan manifest mana saja yang otomatis disinkronkan oleh **ArgoCD** dari `path: rbac` |
+| **1. Manifest RBAC (Git)** | [yaml/breakglass-admin-binding.yaml](yaml/breakglass-admin-binding.yaml)<br>[yaml/platform-operator-role.yaml](yaml/platform-operator-role.yaml)<br>[yaml/cluster-auditor-role.yaml](yaml/cluster-auditor-role.yaml) | Mendefinisikan `ClusterRole` & `ClusterRoleBinding` |
+| **2. Aktivasi Kustomize / ArgoCD (Git)** | [kustomization.yaml](kustomization.yaml) | Menentukan manifest mana saja yang otomatis disinkronkan oleh **ArgoCD** dari `path: .` |
 | **3. State Kluster (API Server)** | `kubectl get clusterrole,clusterrolebinding -l rbac.internal/managed=true` | Objek aktif di kluster yang terkelola oleh modul RBAC ini |
 | **4. Kredensial User (Klien)** | `./certs/<namauser>-<role>-kubeconfig.yaml`<br>`./certs/breakglass-kubeconfig.yaml` | File kubeconfig mandiri (*standalone*) untuk klien/brankas |
 
 ### 🔄 Sinkronisasi Otomatis via ArgoCD (Untuk Role Aktif)
-`platform-operator` dan `cluster-auditor` dikelola secara deklaratif melalui **ArgoCD**. Jika `Application` ArgoCD untuk folder `rbac` belum dibuat di kluster, terapkan 1x (atau buat via ArgoCD UI) dengan konfigurasi berikut:
+`platform-operator` dan `cluster-auditor` dikelola secara deklaratif melalui **ArgoCD**. Jika `Application` ArgoCD untuk repositori ini belum dibuat di kluster, terapkan 1x (atau buat via ArgoCD UI) dengan konfigurasi berikut:
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -78,7 +78,7 @@ spec:
   source:
     repoURL: https://git.example.com/org/gitops.git
     targetRevision: HEAD
-    path: rbac
+    path: .
   destination:
     server: https://kubernetes.default.svc
     # namespace dikosongkan karena ClusterRole bersifat cluster-scoped (atau isi 'default' jika form UI mewajibkan)
@@ -94,7 +94,7 @@ Seluruh manifest YAML dan objek yang dibuat oleh script otomatis diberi label st
 - `rbac.internal/category: "<kategori>"` — Mengelompokkan jenis subjek:
   - `human` (`breakglass-admin`, `platform-operator`, `namespace-admin`)
   - `auditor` (`cluster-auditor`)
-  - `bot` (`gitops-deployer`, `scoped-automation-bot`)
+  - `bot` (`gitops-deployer`, `bot-ai-namespace`, `bot-app-restarter`)
 
 ```bash
 # Lihat semua RBAC terkelola di kluster
@@ -118,18 +118,18 @@ Secara default, Kubernetes memiliki `super-admin.conf` dan `admin.conf`. Kredens
 | `admin.conf` | `kubernetes-admin` / `kubeadm:cluster-admins` | Tidak *(via `ClusterRoleBinding`)* | Operasional internal `kubeadm` di node control plane (`upgrade` / `certs renew`). |
 | **`breakglass-admin`** | `breakglass-admin` / `breakglass-admins` | Tidak *(via `ClusterRoleBinding`)* | Akses darurat operasional oleh engineer saat akses harian bermasalah. |
 
-* **Manifest**: [rbac/yaml/breakglass-admin-binding.yaml](yaml/breakglass-admin-binding.yaml)
+* **Manifest**: [yaml/breakglass-admin-binding.yaml](yaml/breakglass-admin-binding.yaml)
 * **Masa Berlaku Sertifikat**: 1 Tahun
 
 ### Cara Penerapan Break-Glass Admin
 
 #### Langkah 1: Pasang `ClusterRoleBinding` Secara Manual (Di Luar Kustomize/ArgoCD)
 > [!IMPORTANT]
-> `breakglass-admin-binding.yaml` **tidak termasuk** dalam `rbac/kustomization.yaml` agar akses darurat independen dari ArgoCD dan bisa dicabut seketika tanpa dibuat ulang otomatis oleh `selfHeal`.
+> `breakglass-admin-binding.yaml` **tidak termasuk** dalam `kustomization.yaml` agar akses darurat independen dari ArgoCD dan bisa dicabut seketika tanpa dibuat ulang otomatis oleh `selfHeal`.
 
 ```bash
 # Terapkan langsung secara manual (atau dilewati jika langsung menjalankan script di Langkah 2)
-kubectl apply -f rbac/yaml/breakglass-admin-binding.yaml
+kubectl apply -f yaml/breakglass-admin-binding.yaml
 ```
 
 #### Langkah 2: Buat Kredensial & File Kubeconfig Darurat
@@ -137,7 +137,7 @@ kubectl apply -f rbac/yaml/breakglass-admin-binding.yaml
 ##### Cara Otomatis (Direkomendasikan)
 ```bash
 # Output tersimpan di ./certs/breakglass-kubeconfig.yaml (validitas 1 tahun)
-./rbac/sh/generate-breakglass-kubeconfig.sh ./certs
+./sh/generate-breakglass-kubeconfig.sh ./certs
 ```
 
 ##### Cara Manual (Step-by-Step)
@@ -155,6 +155,9 @@ apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
   name: breakglass-admin-csr
+  labels:
+    rbac.internal/managed: "true"
+    rbac.internal/category: "human"
 spec:
   request: ${CSR_BASE64}
   signerName: kubernetes.io/kube-apiserver-client
@@ -167,7 +170,7 @@ kubectl certificate approve breakglass-admin-csr
 kubectl get csr breakglass-admin-csr -o jsonpath='{.status.certificate}' | base64 -d > breakglass-admin.crt
 
 # 3. Pastikan binding terpasang
-kubectl apply -f rbac/yaml/breakglass-admin-binding.yaml
+kubectl apply -f yaml/breakglass-admin-binding.yaml
 
 # 4. Susun file kubeconfig khusus break-glass
 CLUSTER_NAME=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
@@ -189,7 +192,7 @@ chmod 600 breakglass-kubeconfig.yaml
 
 #### Langkah 3: Penyimpanan & Penggunaan Saat Darurat
 > [!IMPORTANT]
-> **Jangan dipakai untuk operasional harian.** Simpan `./certs/breakglass-kubeconfig.yaml` di password manager terenkripsi / brankas tim Data Center, dan hapus salinan lokal sementara bila sudah tersimpan di vault.
+> **Jangan dipakai untuk operasional harian.** Simpan `./certs/breakglass-kubeconfig.yaml` di password manager terenkripsi / brankas tim Platform, dan hapus salinan lokal sementara bila sudah tersimpan di vault.
 
 ```bash
 # Hanya saat keadaan darurat:
@@ -211,7 +214,7 @@ kubectl delete clusterrolebinding breakglass-admin-binding
 
 Dirancang untuk **engineer SRE / DevOps / admin kluster harian**. Memberikan kontrol penuh operasional workload, storage, jaringan, dan maintenance node (`cordon`/`drain`), namun mengunci 4 area kritis agar tidak terjadi kebocoran data atau kerusakan fatal.
 
-* **Manifest**: [rbac/yaml/platform-operator-role.yaml](yaml/platform-operator-role.yaml)
+* **Manifest**: [yaml/platform-operator-role.yaml](yaml/platform-operator-role.yaml)
 * **Masa Berlaku Sertifikat**: 1 Tahun (31.536.000 detik)
 
 ### Matriks Hak Akses Platform Operator
@@ -238,7 +241,7 @@ kubectl get clusterrole platform-operator
 ```
 
 > [!TIP]
-> Jika ingin menguji coba langsung secara lokal sebelum di-push ke Git (atau sebelum Application ArgoCD dibuat), Anda tetap dapat menerapkan sementara dengan: `kubectl apply -k rbac/`.
+> Jika ingin menguji coba langsung secara lokal sebelum di-push ke Git (atau sebelum Application ArgoCD dibuat), Anda tetap dapat menerapkan sementara dengan: `kubectl apply -k .`.
 
 #### Langkah 2: Buat User & File Kubeconfig
 
@@ -246,19 +249,19 @@ kubectl get clusterrole platform-operator
 Menggunakan script satu pintu [create-user.sh](sh/create-user.sh) (otomatis membuat key, CSR, approve, binding, kubeconfig, dan verifikasi):
 ```bash
 # Mode 1 baris (ganti <USER> dengan nama user, output ke ./certs/<USER>-platform-operator-kubeconfig.yaml)
-./rbac/sh/create-user.sh operator <USER>
+./sh/create-user.sh operator <USER>
 
 # Atau mode interaktif (tinggal pilih menu)
-./rbac/sh/create-user.sh
+./sh/create-user.sh
 ```
-*(Alternatif script langsung: `./rbac/sh/generate-user-kubeconfig.sh <USER> ./certs` -> menghasilkan `./certs/<USER>-kubeconfig.yaml`).*
+*(Alternatif script langsung: `./sh/generate-user-kubeconfig.sh <USER> ./certs` -> menghasilkan `./certs/<USER>-kubeconfig.yaml`).*
 
 ##### Cara Manual (Step-by-Step)
 ```bash
 USER_NAME="<USER>" # Ganti dengan nama user yang akan dibuat
 
-# 1. Create Folder based on nama
-mkdir ${USER_NAME}-platform-operator-kubeconfig && cd ${USER_NAME}-platform-operator-kubeconfig
+# 1. Buat direktori kerja sementara untuk key/CSR/kubeconfig
+mkdir -p "./certs/${USER_NAME}" && cd "./certs/${USER_NAME}"
 
 # 2. Buat private key dan CSR
 openssl genrsa -out "${USER_NAME}.key" 2048
@@ -273,6 +276,9 @@ apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
   name: ${USER_NAME}-platform-operator-csr
+  labels:
+    rbac.internal/managed: "true"
+    rbac.internal/category: "human"
 spec:
   request: ${CSR_BASE64}
   signerName: kubernetes.io/kube-apiserver-client
@@ -284,36 +290,53 @@ EOF
 kubectl certificate approve "${USER_NAME}-platform-operator-csr"
 kubectl get csr "${USER_NAME}-platform-operator-csr" -o jsonpath='{.status.certificate}' | base64 -d > "${USER_NAME}.crt"
 
-# 4. Bind user ke ClusterRole platform-operator
-kubectl create clusterrolebinding "platform-operator-${USER_NAME}" \
-  --clusterrole=platform-operator \
-  --user="${USER_NAME}"
+# 4. Bind user ke ClusterRole platform-operator dengan label standar
+cat <<EOF | kubectl apply -f -
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: platform-operator-${USER_NAME}
+  labels:
+    app.kubernetes.io/name: platform-operator
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "human"
+subjects:
+- kind: User
+  name: ${USER_NAME}
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: platform-operator
+  apiGroup: rbac.authorization.k8s.io
+EOF
 
 # 5. Susun file kubeconfig mandiri
 CLUSTER_NAME=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
 CLUSTER_SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 CLUSTER_CA=$(kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
 
-kubectl config --kubeconfig="${USER_NAME}-platform-operator-kubeconfig" set-cluster "${CLUSTER_NAME}" --server="${CLUSTER_SERVER}"
-kubectl config --kubeconfig="${USER_NAME}-platform-operator-kubeconfig" set "clusters.${CLUSTER_NAME}.certificate-authority-data" "${CLUSTER_CA}"
-kubectl config --kubeconfig="${USER_NAME}-platform-operator-kubeconfig" set-credentials "${USER_NAME}" \
+KUBECONFIG_FILE="${USER_NAME}-platform-operator-kubeconfig.yaml"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-cluster "${CLUSTER_NAME}" --server="${CLUSTER_SERVER}"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set "clusters.${CLUSTER_NAME}.certificate-authority-data" "${CLUSTER_CA}"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-credentials "${USER_NAME}" \
   --client-certificate="${USER_NAME}.crt" \
   --client-key="${USER_NAME}.key" \
   --embed-certs=true
-kubectl config --kubeconfig="${USER_NAME}-platform-operator-kubeconfig" set-context "${USER_NAME}-context" \
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-context "${USER_NAME}-context" \
   --cluster="${CLUSTER_NAME}" \
   --user="${USER_NAME}"
-kubectl config --kubeconfig="${USER_NAME}-platform-operator-kubeconfig" use-context "${USER_NAME}-context"
-chmod 600 "${USER_NAME}-platform-operator-kubeconfig"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" use-context "${USER_NAME}-context"
+chmod 600 "${KUBECONFIG_FILE}"
 ```
 
 #### Langkah 3: Cara Menggunakan di Laptop Engineer
 ```bash
 # Menggunakan flag --kubeconfig (ganti <USER> dengan nama user)
-kubectl --kubeconfig=<USER>-platform-operator-kubeconfig get nodes
+kubectl --kubeconfig=<USER>-platform-operator-kubeconfig.yaml get nodes
 
 # Atau set environment variable
-export KUBECONFIG=$(pwd)/<USER>-platform-operator-kubeconfig
+export KUBECONFIG=$(pwd)/<USER>-platform-operator-kubeconfig.yaml
 kubectl get pods -A
 ```
 
@@ -326,7 +349,7 @@ kubectl get pods -A
 
 ```bash
 # Opsi A: Cek langsung menggunakan kubeconfig user (TANPA --as)
-KCFG="<USER>-platform-operator-kubeconfig" # Sesuaikan dengan path file kubeconfig Anda
+KCFG="<USER>-platform-operator-kubeconfig.yaml" # Sesuaikan dengan path file kubeconfig Anda
 
 # Harus bernilai "yes" (Operasional Harian):
 kubectl --kubeconfig="${KCFG}" auth can-i patch nodes -A
@@ -351,7 +374,7 @@ kubectl --kubeconfig="${KCFG}" auth can-i create clusterrolebindings -A
 
 Dirancang untuk **tim audit keamanan, kepatuhan (*compliance*), pengawas internal, dan agent analitik/monitoring**. Berbeda dari `ClusterRole/view` bawaan Kubernetes, `cluster-auditor` dapat melihat struktur kluster (`nodes`, `storageclasses`, `rbacs`, `validatingadmissionpolicies`, dan `metrics.k8s.io`), tetapi tetap bersifat **strictly read-only** tanpa akses `Secrets` maupun `exec`.
 
-* **Manifest**: [rbac/yaml/cluster-auditor-role.yaml](yaml/cluster-auditor-role.yaml)
+* **Manifest**: [yaml/cluster-auditor-role.yaml](yaml/cluster-auditor-role.yaml)
 * **Masa Berlaku Sertifikat**: 1 Tahun (31.536.000 detik)
 
 ### Matriks Hak Akses Cluster Auditor
@@ -377,7 +400,7 @@ kubectl get clusterrole cluster-auditor
 ```
 
 > [!TIP]
-> Untuk uji coba lokal sebelum di-push ke Git, Anda dapat menjalankannya sementara dengan: `kubectl apply -k rbac/`.
+> Untuk uji coba lokal sebelum di-push ke Git, Anda dapat menjalankannya sementara dengan: `kubectl apply -k .`.
 
 #### Langkah 2: Buat User & File Kubeconfig
 
@@ -385,18 +408,18 @@ kubectl get clusterrole cluster-auditor
 Menggunakan script satu pintu [create-user.sh](sh/create-user.sh):
 ```bash
 # Mode 1 baris (output ke ./certs/tim-audit-cluster-auditor-kubeconfig.yaml)
-./rbac/sh/create-user.sh auditor tim-audit
+./sh/create-user.sh auditor tim-audit
 
 # Atau mode interaktif
-./rbac/sh/create-user.sh
+./sh/create-user.sh
 ```
-*(Alternatif script khusus: `./rbac/sh/generate-auditor-kubeconfig.sh tim-audit ./certs` -> menghasilkan `./certs/tim-audit-kubeconfig.yaml`).*
+*(Alternatif script khusus: `./sh/generate-auditor-kubeconfig.sh tim-audit ./certs` -> menghasilkan `./certs/tim-audit-kubeconfig.yaml`).*
 
 ##### Cara Manual (Step-by-Step)
 ```bash
 USER_NAME="tim-audit"
-# 1. Buat folder untuk TIM Audit
-mkdir ${USER_NAME}-cluster-auditor-kubeconfig && cd ${USER_NAME}-cluster-auditor-kubeconfig
+# 1. Buat direktori kerja untuk file key/CSR/kubeconfig
+mkdir -p "./certs/${USER_NAME}" && cd "./certs/${USER_NAME}"
 
 # 2. Buat private key dan CSR
 openssl genrsa -out "${USER_NAME}.key" 2048
@@ -411,6 +434,9 @@ apiVersion: certificates.k8s.io/v1
 kind: CertificateSigningRequest
 metadata:
   name: ${USER_NAME}-cluster-auditor-csr
+  labels:
+    rbac.internal/managed: "true"
+    rbac.internal/category: "auditor"
 spec:
   request: ${CSR_BASE64}
   signerName: kubernetes.io/kube-apiserver-client
@@ -422,36 +448,53 @@ EOF
 kubectl certificate approve "${USER_NAME}-cluster-auditor-csr"
 kubectl get csr "${USER_NAME}-cluster-auditor-csr" -o jsonpath='{.status.certificate}' | base64 -d > "${USER_NAME}.crt"
 
-# 4. Ikat user ke ClusterRole cluster-auditor
-kubectl create clusterrolebinding "cluster-auditor-${USER_NAME}" \
-  --clusterrole=cluster-auditor \
-  --user="${USER_NAME}"
+# 4. Ikat user ke ClusterRole cluster-auditor dengan label standar
+cat <<EOF | kubectl apply -f -
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-auditor-${USER_NAME}
+  labels:
+    app.kubernetes.io/name: cluster-auditor
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "auditor"
+subjects:
+- kind: User
+  name: ${USER_NAME}
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: cluster-auditor
+  apiGroup: rbac.authorization.k8s.io
+EOF
 
 # 5. Susun file kubeconfig mandiri
 CLUSTER_NAME=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
 CLUSTER_SERVER=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 CLUSTER_CA=$(kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
 
-kubectl config --kubeconfig="${USER_NAME}-cluster-auditor-kubeconfig" set-cluster "${CLUSTER_NAME}" --server="${CLUSTER_SERVER}"
-kubectl config --kubeconfig="${USER_NAME}-cluster-auditor-kubeconfig" set "clusters.${CLUSTER_NAME}.certificate-authority-data" "${CLUSTER_CA}"
-kubectl config --kubeconfig="${USER_NAME}-cluster-auditor-kubeconfig" set-credentials "${USER_NAME}" \
+KUBECONFIG_FILE="${USER_NAME}-cluster-auditor-kubeconfig.yaml"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-cluster "${CLUSTER_NAME}" --server="${CLUSTER_SERVER}"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set "clusters.${CLUSTER_NAME}.certificate-authority-data" "${CLUSTER_CA}"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-credentials "${USER_NAME}" \
   --client-certificate="${USER_NAME}.crt" \
   --client-key="${USER_NAME}.key" \
   --embed-certs=true
-kubectl config --kubeconfig="${USER_NAME}-cluster-auditor-kubeconfig" set-context "${USER_NAME}-context" \
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" set-context "${USER_NAME}-context" \
   --cluster="${CLUSTER_NAME}" \
   --user="${USER_NAME}"
-kubectl config --kubeconfig="${USER_NAME}-cluster-auditor-kubeconfig" use-context "${USER_NAME}-context"
-chmod 600 "${USER_NAME}-cluster-auditor-kubeconfig"
+kubectl config --kubeconfig="${KUBECONFIG_FILE}" use-context "${USER_NAME}-context"
+chmod 600 "${KUBECONFIG_FILE}"
 ```
 
 #### Langkah 3: Cara Menggunakan di Laptop Auditor
 ```bash
 # Menggunakan flag --kubeconfig
-kubectl --kubeconfig=tim-audit-cluster-auditor-kubeconfig get pods -A
+kubectl --kubeconfig=tim-audit-cluster-auditor-kubeconfig.yaml get pods -A
 
 # Atau set environment variable
-export KUBECONFIG=$(pwd)/tim-audit-cluster-auditor-kubeconfig
+export KUBECONFIG=$(pwd)/tim-audit-cluster-auditor-kubeconfig.yaml
 kubectl get clusterrolebindings
 ```
 
@@ -462,7 +505,7 @@ kubectl get clusterrolebindings
 
 ```bash
 # Opsi A: Cek langsung menggunakan kubeconfig auditor (TANPA --as)
-KCFG="tim-audit-cluster-auditor-kubeconfig"
+KCFG="tim-audit-cluster-auditor-kubeconfig.yaml"
 
 # Harus bernilai "yes" (Inspeksi & Audit):
 kubectl --kubeconfig="${KCFG}" auth can-i get pods -A
@@ -499,8 +542,8 @@ Profil ini dirancang untuk **agent AI atau bot otomasi** yang bertugas membuat `
 | **Label Audit** | `managed-by: ai-agent` | *"Namespace wajib memiliki label managed-by=ai-agent untuk pelacakan audit."* |
 | **Label Keamanan Pod (PSA)** | `pod-security.kubernetes.io/enforce` *(misal `baseline` atau `restricted`)* | *"Namespace buatan bot wajib menyertakan label pod-security.kubernetes.io/enforce."* |
 
-* **Manifest RBAC**: [rbac/yaml/bot-ai-namespace.yaml](yaml/bot-ai-namespace.yaml)
-* **Manifest Guardrail**: [rbac/yaml/guard-bot-ai-namespace.yaml](yaml/guard-bot-ai-namespace.yaml)
+* **Manifest RBAC**: [yaml/bot-ai-namespace.yaml](yaml/bot-ai-namespace.yaml)
+* **Manifest Guardrail**: [yaml/guard-bot-ai-namespace.yaml](yaml/guard-bot-ai-namespace.yaml)
 
 ### Cara Penerapan Bot AI Pembuat Namespace
 
@@ -516,7 +559,7 @@ kubectl get clusterrole bot-ai-namespace
 kubectl get validatingadmissionpolicy guard-bot-ai-namespace
 ```
 > [!TIP]
-> Jika ingin menguji coba langsung secara lokal sebelum di-push ke Git (atau sebelum Application ArgoCD dibuat), Anda tetap dapat menerapkan sementara dengan: `kubectl apply -k rbac/`.
+> Jika ingin menguji coba langsung secara lokal sebelum di-push ke Git (atau sebelum Application ArgoCD dibuat), Anda tetap dapat menerapkan sementara dengan: `kubectl apply -k .`.
 
 #### Langkah 2: Siapkan Namespace & `ServiceAccount` Bot
 Karena binding pada `bot-ai-namespace.yaml` mengikat subjek `ServiceAccount: bot-ai-namespace` di namespace `automation-bots`, buat namespace dan `ServiceAccount`-nya:
@@ -555,7 +598,7 @@ kubectl auth can-i --as="${SA}" delete namespaces -A   # Harus: no
 kubectl auth can-i --as="${SA}" get secrets -A         # Harus: no
 
 # 2. Uji POSITIF — Harus BERHASIL (nama *-dev + label managed-by & PSA lengkap)
-cat <<EOF | kubectl --as="${SA}" apply -f -
+cat <<EOF | kubectl --as="${SA}" create -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -579,14 +622,14 @@ kubectl delete namespace sample-app-dev
 
 ## 🔮 Role Lainnya (Dideploy Belakangan)
 
-File manifest dan script untuk profil berikut juga sudah disiapkan tetapi sengaja **tidak diaktifkan** di [rbac/kustomization.yaml](kustomization.yaml). Saat nanti siap diterapkan:
+File manifest dan script untuk profil berikut juga sudah disiapkan tetapi sengaja **tidak diaktifkan** di [kustomization.yaml](kustomization.yaml). Saat nanti siap diterapkan:
 
 | Role / Profil | Peruntukan | Manifest | Script Otomasi |
 | :--- | :--- | :--- | :--- |
 | **`namespace-admin`** | Tech lead / owner aplikasi per namespace (+ proteksi PSA) | *(Menggunakan ClusterRole bawaan `admin`)* | [generate-namespace-admin-kubeconfig.sh](sh/generate-namespace-admin-kubeconfig.sh) |
 | **`gitops-deployer`** | CI/CD runner (GitLab/GitHub/Argo) terisolasi per namespace | [gitops-deployer-role.yaml](yaml/gitops-deployer-role.yaml) | [generate-deployer-kubeconfig.sh](sh/generate-deployer-kubeconfig.sh) |
-| **`bot-app-restarter`** | Bot restarter deployment tunggal terkunci `resourceNames` | [bot-app-restarter.yaml](yaml/bot-app-restarter.yaml) | *(Apply langsung sesuai kebutuhan)* |
+| **`bot-app-restarter`** | Bot restarter deployment tunggal terkunci `resourceNames` *(sesuaikan `namespace`, `resourceNames`, dan pastikan SA di `automation-bots` sudah ada)* | [bot-app-restarter.yaml](yaml/bot-app-restarter.yaml) | *(Apply langsung sesuai kebutuhan)* |
 
 **Cara mengaktifkan nanti:**
-1. Buka [rbac/kustomization.yaml](kustomization.yaml) dan hapus tanda komentar `#` pada manifest yang ingin diaktifkan.
-2. Jalankan `kubectl apply -k rbac/`, lalu jalankan script generator kubeconfig terkait.
+1. Buka [kustomization.yaml](kustomization.yaml) dan hapus tanda komentar `#` pada manifest yang ingin diaktifkan.
+2. Jalankan `kubectl apply -k .`, lalu jalankan script generator kubeconfig terkait.

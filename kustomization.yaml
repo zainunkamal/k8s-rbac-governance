@@ -18,4 +18,4 @@ resources:
 # Catatan: yaml/breakglass-admin-binding.yaml SENGAJA tidak dimasukkan ke Kustomize/ArgoCD
 # agar akses darurat independen, tidak ter-prune secara tidak sengaja, dan dapat dicabut
 # seketika dengan kubectl delete tanpa dibuat ulang otomatis oleh ArgoCD selfHeal.
-# Terapkan secara manual via: kubectl apply -f rbac/yaml/breakglass-admin-binding.yaml
+# Terapkan secara manual via: kubectl apply -f yaml/breakglass-admin-binding.yaml
