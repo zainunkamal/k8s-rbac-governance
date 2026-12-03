@@ -1,0 +1,76 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: gitops-deployer
+  labels:
+    app.kubernetes.io/name: gitops-deployer
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "bot"
+rules:
+# Kelola resource inti aplikasi (tanpa secrets mentah, pods/exec, pods/portforward)
+- apiGroups: [""]
+  resources:
+    - services
+    - configmaps
+    - persistentvolumeclaims
+    - serviceaccounts
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+# Pantau status pod, log, event, dan batas kuota saat proses rollout/sync
+- apiGroups: [""]
+  resources:
+    - pods
+    - pods/status
+    - pods/log
+    - events
+    - resourcequotas
+    - limitranges
+  verbs: ["get", "list", "watch"]
+
+# Kelola seluruh controller workload & pruning resource usang
+- apiGroups: ["apps"]
+  resources:
+    - deployments
+    - deployments/scale
+    - statefulsets
+    - statefulsets/scale
+    - daemonsets
+    - replicasets
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+- apiGroups: ["batch"]
+  resources:
+    - jobs
+    - cronjobs
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+- apiGroups: ["autoscaling"]
+  resources:
+    - horizontalpodautoscalers
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+- apiGroups: ["policy"]
+  resources:
+    - poddisruptionbudgets
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+- apiGroups: ["networking.k8s.io"]
+  resources:
+    - ingresses
+    - networkpolicies
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+# External Secrets Operator (Injeksi rahasia dari Vault tanpa akses raw secrets)
+- apiGroups: ["external-secrets.io"]
+  resources:
+    - externalsecrets
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+# Kubernetes Gateway API (Istio / Gateway)
+- apiGroups: ["gateway.networking.k8s.io"]
+  resources:
+    - httproutes
+    - grpcroutes
+    - referencegrants
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]

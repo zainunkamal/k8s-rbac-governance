@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # ============================================================================
+  # PROFIL AKTIF SAAT INI (Dikelola via Kustomize / ArgoCD)
+  # ============================================================================
+  - yaml/platform-operator-role.yaml
+  - yaml/cluster-auditor-role.yaml
+
+  # ============================================================================
+  # PROFIL MASA DEPAN (Dideploy belakangan - uncomment saat siap)
+  # ============================================================================
+  # - yaml/gitops-deployer-role.yaml
+  # - yaml/bot-ai-namespace.yaml
+  # - yaml/guard-bot-ai-namespace.yaml
+
+# Catatan: yaml/breakglass-admin-binding.yaml SENGAJA tidak dimasukkan ke Kustomize/ArgoCD
+# agar akses darurat independen, tidak ter-prune secara tidak sengaja, dan dapat dicabut
+# seketika dengan kubectl delete tanpa dibuat ulang otomatis oleh ArgoCD selfHeal.
+# Terapkan secara manual via: kubectl apply -f rbac/yaml/breakglass-admin-binding.yaml

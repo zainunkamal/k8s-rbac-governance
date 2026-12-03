@@ -1,0 +1,20 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: breakglass-admin-binding
+  labels:
+    app.kubernetes.io/name: breakglass-admin
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "human"
+subjects:
+- kind: User
+  name: breakglass-admin
+  apiGroup: rbac.authorization.k8s.io
+- kind: Group
+  name: breakglass-admins
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io

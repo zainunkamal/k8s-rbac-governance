@@ -1,0 +1,34 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bot-app-restarter
+  namespace: app-finance
+  labels:
+    app.kubernetes.io/name: bot-app-restarter
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "bot"
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["api-payment"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bot-app-restarter-binding
+  namespace: app-finance
+  labels:
+    app.kubernetes.io/name: bot-app-restarter
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "bot"
+subjects:
+- kind: ServiceAccount
+  name: bot-app-restarter
+  namespace: automation-bots
+roleRef:
+  kind: Role
+  name: bot-app-restarter
+  apiGroup: rbac.authorization.k8s.io

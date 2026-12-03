@@ -1,0 +1,103 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-auditor
+  labels:
+    app.kubernetes.io/name: cluster-auditor
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "auditor"
+rules:
+# Infrastruktur inti, workload, log, dan event (tanpa secrets, pods/exec, nodes/proxy)
+- apiGroups: [""]
+  resources:
+    - nodes
+    - namespaces
+    - pods
+    - pods/log
+    - pods/status
+    - services
+    - endpoints
+    - configmaps
+    - persistentvolumes
+    - persistentvolumeclaims
+    - resourcequotas
+    - limitranges
+    - events
+    - serviceaccounts
+    - replicationcontrollers
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["apps"]
+  resources:
+    - deployments
+    - daemonsets
+    - statefulsets
+    - replicasets
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["batch"]
+  resources:
+    - jobs
+    - cronjobs
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["autoscaling"]
+  resources:
+    - horizontalpodautoscalers
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["policy"]
+  resources:
+    - poddisruptionbudgets
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["networking.k8s.io"]
+  resources:
+    - ingresses
+    - ingressclasses
+    - networkpolicies
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["discovery.k8s.io"]
+  resources:
+    - endpointslices
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["storage.k8s.io"]
+  resources:
+    - storageclasses
+    - volumeattachments
+    - csidrivers
+    - csinodes
+  verbs: ["get", "list", "watch"]
+
+# Visibilitas RBAC untuk audit hak akses
+- apiGroups: ["rbac.authorization.k8s.io"]
+  resources:
+    - roles
+    - rolebindings
+    - clusterroles
+    - clusterrolebindings
+  verbs: ["get", "list", "watch"]
+
+# Visibilitas kebijakan keamanan & CRD
+- apiGroups: ["admissionregistration.k8s.io"]
+  resources:
+    - validatingwebhookconfigurations
+    - mutatingwebhookconfigurations
+    - validatingadmissionpolicies
+    - validatingadmissionpolicybindings
+  verbs: ["get", "list", "watch"]
+
+- apiGroups: ["apiextensions.k8s.io"]
+  resources:
+    - customresourcedefinitions
+  verbs: ["get", "list", "watch"]
+
+# Metrik resource untuk troubleshooting & AI Agent analisis (metrics API hanya mendukung get/list)
+- apiGroups: ["metrics.k8s.io"]
+  resources:
+    - nodes
+    - pods
+  verbs: ["get", "list"]

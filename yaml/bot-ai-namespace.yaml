@@ -1,0 +1,31 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: bot-ai-namespace
+  labels:
+    app.kubernetes.io/name: bot-ai-namespace
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "bot"
+rules:
+- apiGroups: [""]
+  resources: ["namespaces"]
+  verbs: ["get", "list", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bot-ai-namespace-binding
+  labels:
+    app.kubernetes.io/name: bot-ai-namespace
+    app.kubernetes.io/part-of: rbac-governance
+    rbac.internal/managed: "true"
+    rbac.internal/category: "bot"
+subjects:
+- kind: ServiceAccount
+  name: bot-ai-namespace
+  namespace: automation-bots
+roleRef:
+  kind: ClusterRole
+  name: bot-ai-namespace
+  apiGroup: rbac.authorization.k8s.io
